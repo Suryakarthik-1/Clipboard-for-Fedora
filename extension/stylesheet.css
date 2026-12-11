@@ -1,0 +1,7 @@
+.clipman-content { width: 420px; spacing: 10px; }
+.clipman-title { font-size: 1.3em; font-weight: bold; }
+.clipman-results { spacing: 2px; }
+.clipman-scroll { max-height: 320px; min-height: 36px; }
+.clipman-row { padding: 8px; border-radius: 8px; text-align: left; }
+.clipman-row:hover { background-color: rgba(128, 128, 128, 0.3); }
+.clipman-row:selected { background-color: rgba(53, 132, 228, 0.5); }

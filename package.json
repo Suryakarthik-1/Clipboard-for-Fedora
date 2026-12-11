@@ -1,0 +1,6 @@
+{
+  "name": "clipman-shell",
+  "private": true,
+  "type": "module",
+  "scripts": {"test": "node --test tests/history.test.js"}
+}
