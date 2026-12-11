@@ -1,0 +1,9 @@
+{
+    "uuid": "clipman@suryakarthik-1.github.io",
+    "name": "Clipman",
+    "description": "A local text clipboard history for GNOME Wayland. Enabling it records new clipboard text to a private file unless recording is paused.",
+    "shell-version": ["51"],
+    "settings-schema": "org.gnome.shell.extensions.clipman",
+    "url": "https://github.com/Suryakarthik-1/Clipboard-for-Fedora",
+    "version": 1
+}

@@ -1,0 +1,60 @@
+.clipman-content {
+    width: 460px;
+    spacing: 10px;
+}
+
+.clipman-header { spacing: 6px; }
+.clipman-title { font-size: 1.4em; font-weight: bold; }
+.clipman-status {
+    font-size: 0.85em;
+    font-weight: bold;
+    border-radius: 999px;
+    padding: 4px 9px;
+    background-color: rgba(70, 154, 110, 0.20);
+}
+.clipman-status:warning { background-color: rgba(199, 130, 36, 0.23); }
+
+.clipman-icon { icon-size: 16px; }
+.clipman-icon-button {
+    border-radius: 8px;
+    padding: 7px;
+    background-color: rgba(128, 128, 128, 0.10);
+}
+.clipman-icon-button:hover { background-color: rgba(128, 128, 128, 0.27); }
+.clipman-icon-button:pinned { background-color: rgba(217, 142, 36, 0.25); }
+.clipman-icon-button.clipman-delete:hover { background-color: rgba(213, 53, 58, 0.24); }
+
+.clipman-search { padding: 9px 12px; border-radius: 10px; }
+.clipman-summary { font-size: 0.85em; font-weight: bold; padding: 1px 4px; }
+.clipman-scroll { max-height: 310px; min-height: 94px; }
+.clipman-results { spacing: 4px; padding-right: 9px; }
+.clipman-row {
+    spacing: 4px;
+    padding: 3px 5px 3px 3px;
+    border: 1px solid rgba(128, 128, 128, 0.16);
+    border-radius: 10px;
+}
+.clipman-row:selected {
+    border-color: rgba(53, 132, 228, 0.82);
+    background-color: rgba(53, 132, 228, 0.23);
+}
+.clipman-copy { padding: 8px; border-radius: 7px; }
+.clipman-copy:hover { background-color: rgba(128, 128, 128, 0.16); }
+.clipman-copy:focus, .clipman-icon-button:focus { box-shadow: inset 0 0 0 2px #3584e4; }
+
+.clipman-empty {
+    border: 1px solid rgba(128, 128, 128, 0.20);
+    border-radius: 10px;
+    padding: 17px 14px;
+    spacing: 4px;
+}
+.clipman-empty-title { font-weight: bold; }
+.clipman-footer { spacing: 7px; padding-top: 6px; }
+.clipman-key {
+    padding: 3px 6px;
+    border-radius: 5px;
+    background-color: rgba(128, 128, 128, 0.16);
+    font-size: 0.85em;
+    font-weight: bold;
+}
+.clipman-hint { font-size: 0.85em; margin-right: 9px; }

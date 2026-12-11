@@ -1,89 +1,55 @@
-# Clipman — Windows-style Clipboard Manager for Linux
+# Clipman for Fedora
 
-A feature-rich clipboard manager for Fedora Linux inspired by Windows 11's `Win+V` clipboard history.
-
-## Features
-
-- **`Super+V` hotkey** — instant clipboard history popup
-- **Persistent history** — survives reboots, stored in SQLite
-- **Images + Text** — handles text, images, URLs, code, file paths
-- **Pin items** — keep important clips forever
-- **Fuzzy search** — find anything in your history fast
-- **Auto-categories** — URLs, code, colors (#hex), file paths, plain text
-- **Source app tracking** — see which app you copied from
-- **Deduplication** — same content stored only once
-- **Secret/Pause mode** — stop recording (for passwords)
-- **System tray** — lives in your tray, always ready
-- **Dark/Light theme** — follows your GNOME theme automatically
-- **X11 + Wayland** — works on both display servers
+Press **Super+V** to search and reuse recent clipboard text. Clipman is a GNOME Shell extension for **GNOME Shell 51 on Wayland**, tested on Fedora. It does not need a Python daemon, systemd service, input injection or `wl-clipboard`.
 
 ## Install
 
+1. Check your version with `gnome-shell --version`.
+2. From this checkout, build and install the bundle:
+   ```bash
+   make pack
+   gnome-extensions install dist/clipman@suryakarthik-1.github.io.shell-extension.zip
+   ```
+3. Log out and back in if GNOME does not yet see the extension. Then explicitly enable recording by enabling Clipman:
+   ```bash
+   gnome-extensions enable clipman@suryakarthik-1.github.io
+   ```
+4. Copy some test text, press **Super+V**, choose it with **Enter**, then paste normally with **Ctrl+V**.
+
+If upgrading the old Python version, quit its process, disable its user service if installed (`systemctl --user disable --now clipman.service`), and **remove its custom Super+V shortcut** in Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts. Neither the installer nor the extension changes those settings or migrates the old SQLite database. GNOME can also assign Super+V to its notification list; reassign that action in Keyboard settings if necessary. You can instead change Clipman's binding:
+
 ```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Run directly
-python3 main.py
-
-# Install as systemd user service (autostart)
-make install
+gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/clipman@suryakarthik-1.github.io/schemas" \
+  set org.gnome.shell.extensions.clipman clipman-toggle "['<Super><Shift>v']"
 ```
 
-## Usage
+## Controls
 
-| Key | Action |
-|-----|--------|
-| `Super+V` | Open clipboard history |
-| `↑ ↓` | Navigate items |
-| `Enter` | Paste selected item |
-| `Delete` | Remove selected item |
-| `Escape` | Close panel |
-| `Ctrl+F` | Focus search |
+| Button or key | Action |
+|---|---|
+| Super+V / Escape | Toggle / close the panel |
+| Type / ↑ ↓ | Search full text / move selection |
+| Enter / click an item | Restore the text to the clipboard and close |
+| Pin button / Ctrl+P | Pin or unpin a clip |
+| Trash button / Ctrl+Delete | Delete a clip |
+| Pause button | Stop recording until you resume; existing history stays available |
 
-Right-click any item for: Pin, Copy, Delete, Copy as plain text.
+## Clipboard privacy
 
-## Config
+Clipman records **new plain-text copies while enabled and unpaused**. Text stays on your device in a plaintext history file under `$XDG_DATA_HOME/clipman-shell/` (default `~/.local/share/clipman-shell/`), with owner-only filesystem permissions. It is not encrypted. The extension skips known secret MIME hints and does not record while the session is locked. Hints are not a guarantee: **pause before copying passwords, tokens or other sensitive text**. Pausing does not erase history or clear the OS clipboard. To erase all saved history, disable Clipman and remove `history.json` from that folder before re-enabling it.
 
-Edit `~/.config/clipman/config.toml`:
+The history holds up to 50 entries, with a 16 KiB limit per clip. When full, it evicts the oldest unpinned entry; if all entries are pinned, new copies aren't saved. Images, X11 support, and automatic paste are outside this version's scope.
 
-```toml
-[general]
-max_history = 100
-hotkey = "super+v"
-pause_on_secret = true
+## Development
 
-[ui]
-theme = "auto"   # auto | dark | light
-panel_width = 420
-max_visible_items = 8
+- `extension/extension.js` — selection-change handling, shortcut, and native Shell dialog.
+- `extension/history.js` — bounded history, deduplication, pinning, deletion, and search.
+- `extension/storage.js` — local JSON persistence with atomic replacement.
 
-[storage]
-db_path = "~/.local/share/clipman/history.db"
-max_image_size_kb = 512
+```bash
+make test        # Node.js 22+, GJS and glib-compile-schemas
+make shell-test  # GNOME Shell 51 test tool; separate D-Bus session and headless compositor
+make pack        # create the installable ZIP under dist/
 ```
 
-## Architecture
-
-```
-main.py                  — bootstrap, tray, IPC
-daemon/watcher.py        — clipboard polling (X11 + Wayland)
-daemon/ipc.py            — Unix socket IPC
-daemon/sanitizer.py      — strip sensitive patterns
-storage/db.py            — SQLite async storage
-storage/models.py        — ClipItem dataclass
-ui/panel.py              — main Win+V popup
-ui/item_card.py          — clip card widget
-ui/search_bar.py         — fuzzy search
-ui/tray.py               — system tray
-ui/settings.py           — settings dialog
-hotkeys.py               — global hotkey registration
-config.py                — TOML config management
-```
-
-## Requirements
-
-- Python 3.11+
-- PyQt6
-- Fedora 38+ (X11 or Wayland)
-# Clipboard-for-Fedora
+The Shell smoke test installs the ZIP into a disposable profile and exercises the real GNOME shortcut and clipboard APIs without installing into your live session. Disable Clipman with `gnome-extensions disable clipman@suryakarthik-1.github.io`.
