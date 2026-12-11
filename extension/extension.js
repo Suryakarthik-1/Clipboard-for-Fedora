@@ -60,7 +60,7 @@ export default class Clipman extends Extension {
         this._dialog?.close();
         this._dialog?.destroy();
         this._dialog = this._settings = this._selection = this._storage = this._history = null;
-        this._search = this._scroll = this._results = this._status = this._pauseButton = null;
+        this._search = this._scroll = this._results = this._status = this._summary = this._pauseButton = null;
         this._rows = this._matches = null;
     }
 
@@ -141,22 +141,34 @@ export default class Clipman extends Extension {
         });
         const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'clipman-content'});
         this._dialog.contentLayout.add_child(content);
-        content.add_child(new St.Label({text: 'Clipboard history', style_class: 'clipman-title'}));
-        this._status = new St.Label();
-        content.add_child(this._status);
-        this._search = new St.Entry({hint_text: 'Search clipboard history',
-            accessible_name: 'Search clipboard history', can_focus: true, x_expand: true});
+        const header = new St.BoxLayout({style_class: 'clipman-header'});
+        header.add_child(new St.Label({text: 'Clipboard history', style_class: 'clipman-title',
+            x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
+        this._status = new St.Label({style_class: 'clipman-status', y_align: Clutter.ActorAlign.CENTER});
+        header.add_child(this._status);
+        this._pauseButton = this._iconButton('media-playback-pause-symbolic', 'Pause recording', () => {
+            this._settings.set_boolean('paused', !this._settings.get_boolean('paused'));
+        });
+        header.add_child(this._pauseButton);
+        header.add_child(this._iconButton('window-close-symbolic', 'Close clipboard history', () => this._dialog.close()));
+        content.add_child(header);
+        this._search = new St.Entry({hint_text: 'Search clips…', style_class: 'clipman-search',
+            accessible_name: 'Search clipboard history', can_focus: true, x_expand: true,
+            primary_icon: new St.Icon({icon_name: 'system-search-symbolic', style_class: 'clipman-icon'})});
         content.add_child(this._search);
+        this._summary = new St.Label({style_class: 'clipman-summary'});
+        content.add_child(this._summary);
         this._scroll = new St.ScrollView({style_class: 'clipman-scroll', overlay_scrollbars: true});
         this._scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         content.add_child(this._scroll);
         this._results = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'clipman-results'});
         this._scroll.set_child(this._results);
-        content.add_child(new St.Label({text: '↑ ↓ Select  ·  Enter Copy  ·  Ctrl+P Pin  ·  Ctrl+Delete Remove'}));
-        this._pauseButton = this._dialog.addButton({label: 'Pause recording', action: () => {
-            this._settings.set_boolean('paused', !this._settings.get_boolean('paused'));
-        }});
-        this._dialog.addButton({label: 'Close', key: Clutter.KEY_Escape, action: () => this._dialog.close()});
+        const footer = new St.BoxLayout({style_class: 'clipman-footer'});
+        for (const [keys, verb] of [['↑ ↓', 'Select'], ['Enter', 'Copy'], ['Esc', 'Close']]) {
+            footer.add_child(new St.Label({text: keys, style_class: 'clipman-key'}));
+            footer.add_child(new St.Label({text: verb, style_class: 'clipman-hint', y_align: Clutter.ActorAlign.CENTER}));
+        }
+        content.add_child(footer);
         this._dialog.setInitialKeyFocus(this._search);
         this._search.clutter_text.connect('text-changed', () => {
             this._selected = 0;
@@ -169,11 +181,23 @@ export default class Clipman extends Extension {
         });
         // Claim list shortcuts before the search widget handles editing keys like Ctrl+Delete.
         this._dialog.connect('captured-event', (_actor, event) => {
-            if (event.type() === Clutter.EventType.KEY_PRESS &&
-                this._search.contains(global.stage.key_focus))
+            if (event.type() !== Clutter.EventType.KEY_PRESS)
+                return Clutter.EVENT_PROPAGATE;
+            if (event.get_key_symbol() === Clutter.KEY_Escape) {
+                this._dialog.close();
+                return Clutter.EVENT_STOP;
+            }
+            if (this._search.contains(global.stage.key_focus))
                 return this._keyPress(event);
             return Clutter.EVENT_PROPAGATE;
         });
+    }
+
+    _iconButton(iconName, name, action) {
+        const button = new St.Button({style_class: 'clipman-icon-button', accessible_name: name, can_focus: true,
+            child: new St.Icon({icon_name: iconName, style_class: 'clipman-icon'})});
+        button.connect('clicked', action);
+        return button;
     }
 
     _toggle() {
@@ -193,32 +217,63 @@ export default class Clipman extends Extension {
 
     _updateStatus() {
         const paused = this._settings.get_boolean('paused');
-        this._pauseButton.label = paused ? 'Resume recording' : 'Pause recording';
-        let text = paused ? 'Recording paused' : 'Recording local text';
-        if (this._loadFailed || this._saveFailed)
-            text += ' · History cannot be saved';
-        this._status.set_text(text);
+        this._pauseButton.accessible_name = paused ? 'Resume recording' : 'Pause recording';
+        this._pauseButton.child.icon_name = paused ? 'media-playback-start-symbolic' : 'media-playback-pause-symbolic';
+        const unsaved = this._loadFailed || this._saveFailed;
+        this._status.set_text(unsaved ? 'Not saving' : paused ? 'Paused' : 'Recording');
+        this._status.set_style_pseudo_class(paused || unsaved ? 'warning' : null);
     }
 
     _render() {
         this._updateStatus();
-        this._matches = this._history.search(this._search.get_text());
+        const query = this._search.get_text();
+        const searching = Boolean(query.trim());
+        this._matches = this._history.search(query);
+        const count = this._matches.length;
+        const unit = searching ? (count === 1 ? 'match' : 'matches') : (count === 1 ? 'clip' : 'clips');
+        this._summary.set_text(`${count} ${unit}`);
         this._results.destroy_all_children();
         this._rows = [];
-        if (!this._matches.length) {
-            const text = this._search.get_text().trim() ? 'No matches' : 'Copy some text to get started';
-            this._results.add_child(new St.Label({text}));
+        if (!count) {
+            const empty = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'clipman-empty'});
+            empty.add_child(new St.Label({text: searching ? 'No matching clips' : 'No clips yet', style_class: 'clipman-empty-title'}));
+            empty.add_child(new St.Label({text: searching ? 'Try a different search.' : 'Copy text in another app to see it here.'}));
+            this._results.add_child(empty);
         }
         for (const item of this._matches) {
             const compact = item.text.replace(/\s+/g, ' ').trim();
-            const preview = Array.from(compact).slice(0, 58).join('');
-            const label = `${item.pinned ? '★ ' : ''}${preview}${preview.length < compact.length ? '…' : ''}`;
-            const row = new St.Button({label, style_class: 'clipman-row', can_focus: true, x_expand: true});
-            row.connect('clicked', () => this._restore(item));
+            const row = new St.BoxLayout({style_class: 'clipman-row', x_expand: true});
+            const preview = new St.Label({text: compact, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+            const copy = new St.Button({child: preview, accessible_name: `Copy ${Array.from(compact).slice(0, 100).join('')}`,
+                style_class: 'clipman-copy', can_focus: true, x_expand: true});
+            copy.connect('clicked', () => this._restore(item));
+            row.add_child(copy);
+            const pin = this._iconButton(item.pinned ? 'starred-symbolic' : 'view-pin-symbolic',
+                item.pinned ? 'Unpin clip' : 'Pin clip', () => this._editItem(item, true));
+            if (item.pinned)
+                pin.add_style_pseudo_class('pinned');
+            row.add_child(pin);
+            const remove = this._iconButton('user-trash-symbolic', 'Delete clip', () => this._editItem(item, false));
+            remove.add_style_class_name('clipman-delete');
+            row.add_child(remove);
+            // Tab can focus buttons outside the scroll viewport; show their clip before activation.
+            const index = this._rows.length;
+            for (const button of [copy, pin, remove])
+                button.connect('key-focus-in', () => this._select(index, true));
             this._results.add_child(row);
             this._rows.push(row);
         }
         this._select(this._selected);
+    }
+
+    _editItem(item, pin) {
+        if (this._results.contains(global.stage.key_focus))
+            this._search.clutter_text.grab_key_focus();
+        if (!(pin ? this._history.togglePin(item.text) : this._history.remove(item.text)))
+            return;
+        this._changed();
+        if (pin)
+            this._select(this._matches.indexOf(item), true);
     }
 
     _select(index, scroll = false) {
@@ -247,8 +302,8 @@ export default class Clipman extends Extension {
         if (key === Clutter.KEY_Up || key === Clutter.KEY_Down) {
             this._select(this._selected + (key === Clutter.KEY_Up ? -1 : 1), true);
         } else if (ctrl && (key === Clutter.KEY_p || key === Clutter.KEY_Delete)) {
-            if (item && (key === Clutter.KEY_p ? this._history.togglePin(item.text) : this._history.remove(item.text)))
-                this._changed();
+            if (item)
+                this._editItem(item, key === Clutter.KEY_p);
         } else {
             return Clutter.EVENT_PROPAGATE;
         }

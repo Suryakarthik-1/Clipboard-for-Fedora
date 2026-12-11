@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
@@ -22,6 +23,23 @@ async function until(predicate, what) {
         await sleep();
     }
     throw new Error(what);
+}
+
+async function saveScreenshot(path) {
+    const stream = Gio.File.new_for_path(path).replace(null, false, Gio.FileCreateFlags.PRIVATE, null);
+    const screenshot = new Shell.Screenshot();
+    try {
+        await new Promise((resolve, reject) => screenshot.screenshot(false, stream, (source, result) => {
+            try {
+                source.screenshot_finish(result);
+                resolve();
+            } catch (error) {
+                reject(error);
+            }
+        }));
+    } finally {
+        stream.close(null);
+    }
 }
 
 export async function run() {
@@ -73,6 +91,22 @@ export async function run() {
     };
     hotkey();
     await until(() => ext._dialog.state === ModalDialog.State.OPENED, 'Super+V did not open');
+    assert(ext._summary.text === '2 clips', 'History count is not visible');
+    const firstRow = ext._rows[0];
+    const [, pin, remove] = firstRow.get_children();
+    assert(pin.accessible_name === 'Pin clip' && remove.accessible_name === 'Delete clip',
+        'Row actions must have accessible names');
+    pin.emit('clicked', 1);
+    assert(ext._history.entries[0].pinned, 'Visible pin action did not pin');
+    ext._rows[0].get_children()[1].emit('clicked', 1);
+    assert(!ext._history.entries[0].pinned, 'Visible pin action did not unpin');
+    ext._pauseButton.emit('clicked', 1);
+    assert(ext._status.text === 'Paused', 'Header did not announce pause');
+    ext._pauseButton.emit('clicked', 1);
+    assert(ext._status.text === 'Recording', 'Header did not announce resume');
+    ext._search.set_text('no match expected');
+    assert(ext._summary.text === '0 matches', 'Search did not show the empty result count');
+    ext._search.set_text('');
     hotkey();
     await until(() => ext._dialog.state === ModalDialog.State.CLOSED, 'Super+V did not close');
     hotkey();
@@ -127,5 +161,49 @@ export async function run() {
     selection.set_owner(clipboardSelection, memoryOffer('clipman private fixture'));
     await until(() => ext._read === null, 'Clipboard transfer did not settle');
     assert(ext._history.entries.length === 1, 'Compositor handoff recorded secret-marked text');
+
+    const fixtures = [
+        'Replace the old GNOME shortcut before enabling Clipman.',
+        'Meet on Thursday at 10:30 to review the desktop build.',
+        'https://docs.fedoraproject.org/en-US/quick-docs/gnome-shell-extensions/',
+        `Release notes: ${'long clipboard preview '.repeat(60)}`,
+        'make test && make shell-test',
+    ];
+    for (const text of fixtures) {
+        offer(text);
+        await until(() => ext._history.entries[0].text === text, 'Preview fixture was not saved');
+    }
+    ext._history.togglePin(fixtures[0]);
+    hotkey();
+    await until(() => ext._dialog.state === ModalDialog.State.OPENED, 'Preview did not open');
+    await sleep();
+    assert(ext._rows.every(row => row.width <= 460 && row.height >= 32), 'Rows did not fit the palette');
+    const previewPath = GLib.getenv('CLIPMAN_TEST_SCREENSHOT');
+    if (previewPath)
+        await saveScreenshot(previewPath);
+    const selectedText = ext._matches[0].text;
+    ext._rows[0].get_children()[2].emit('clicked', 1);
+    assert(!ext._history.entries.some(item => item.text === selectedText), 'Visible delete action did not remove the clip');
+
+    for (let i = 0; i < 5; i++) {
+        const text = `Scrolling fixture ${i}`;
+        offer(text);
+        await until(() => ext._history.entries[0].text === text, 'Scrolling fixture was not saved');
+    }
+    await sleep();
+    const adjustment = ext._scroll.vadjustment;
+    assert(adjustment.upper > adjustment.page_size, 'Test did not create an overflowing list');
+    ext._search.clutter_text.grab_key_focus();
+    const lastRow = ext._rows.at(-1);
+    const lastDelete = lastRow.get_children()[2];
+    for (let i = 0; i < ext._rows.length * 3 + 4 && global.stage.key_focus !== lastDelete; i++) {
+        key(Clutter.KEY_Tab, true);
+        key(Clutter.KEY_Tab, false);
+        await sleep();
+    }
+    assert(global.stage.key_focus === lastDelete, 'Tab did not reach the last delete button');
+    const {y1, y2} = lastRow.get_allocation_box();
+    assert(y1 >= adjustment.value - 1 && y2 <= adjustment.value + adjustment.page_size + 1,
+        'Focused delete button is not scrolled into view');
     print('PASS: GNOME Shell clipboard, persistence, pause, limit, Super+V, search, pin, restore, delete and reload');
 }

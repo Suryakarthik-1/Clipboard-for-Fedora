@@ -30,8 +30,9 @@ gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/clipman@suryaka
 | Super+V / Escape | Toggle / close the panel |
 | Type / ↑ ↓ | Search full text / move selection |
 | Enter / click an item | Restore the text to the clipboard and close |
-| Ctrl+P / Ctrl+Delete | Pin or unpin / delete the selected item |
-| Tab → Pause recording | Stop recording until you resume; existing history stays available |
+| Pin button / Ctrl+P | Pin or unpin a clip |
+| Trash button / Ctrl+Delete | Delete a clip |
+| Pause button | Stop recording until you resume; existing history stays available |
 
 ## Clipboard privacy
 
