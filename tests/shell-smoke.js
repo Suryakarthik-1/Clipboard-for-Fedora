@@ -239,5 +239,9 @@ export async function run() {
     await until(() => ext._dialog.state === ModalDialog.State.CLOSED, 'Clicking a clip did not close the panel');
     const clickedText = await new Promise(resolve => clipboard.get_text(type, (_clipboard, text) => resolve(text)));
     assert(clickedText === expectedClip, 'Clicking a clip did not copy its full text');
+    if (previewPath) {
+        await sleep();
+        await saveScreenshot(`${previewPath}.closed.png`);
+    }
     print('PASS: GNOME Shell clipboard, persistence, pause, limit, Super+V, search, pin, restore, delete, reload and click-to-copy');
 }

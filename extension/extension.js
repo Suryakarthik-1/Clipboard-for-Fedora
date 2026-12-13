@@ -142,6 +142,8 @@ export default class Clipman extends Extension {
         const content = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'clipman-content'});
         this._dialog.contentLayout.add_child(content);
         const header = new St.BoxLayout({style_class: 'clipman-header'});
+        header.add_child(new St.Icon({icon_name: 'edit-paste-symbolic', style_class: 'clipman-mark',
+            y_align: Clutter.ActorAlign.CENTER}));
         header.add_child(new St.Label({text: 'Clipboard history', style_class: 'clipman-title',
             x_expand: true, y_align: Clutter.ActorAlign.CENTER}));
         this._status = new St.Label({style_class: 'clipman-status', y_align: Clutter.ActorAlign.CENTER});
@@ -168,6 +170,8 @@ export default class Clipman extends Extension {
             footer.add_child(new St.Label({text: keys, style_class: 'clipman-key'}));
             footer.add_child(new St.Label({text: verb, style_class: 'clipman-hint', y_align: Clutter.ActorAlign.CENTER}));
         }
+        footer.add_child(new St.Label({text: 'Ctrl+V to paste', style_class: 'clipman-paste-hint',
+            x_expand: true, x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER}));
         content.add_child(footer);
         this._dialog.setInitialKeyFocus(this._search);
         this._search.clutter_text.connect('text-changed', () => {
@@ -243,8 +247,11 @@ export default class Clipman extends Extension {
         for (const item of this._matches) {
             const compact = item.text.replace(/\s+/g, ' ').trim();
             const row = new St.BoxLayout({style_class: 'clipman-row', x_expand: true});
-            const preview = new St.Label({text: compact, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-            const copy = new St.Button({child: preview, accessible_name: `Copy ${Array.from(compact).slice(0, 100).join('')}`,
+            const face = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, style_class: 'clipman-card-face', x_expand: true});
+            const kind = /^https?:\/\/\S+$/i.test(compact) ? 'Link' : 'Text';
+            face.add_child(new St.Label({text: item.pinned ? `Pinned · ${kind}` : kind, style_class: 'clipman-clip-kind'}));
+            face.add_child(new St.Label({text: compact, x_expand: true}));
+            const copy = new St.Button({child: face, accessible_name: `Copy ${Array.from(compact).slice(0, 100).join('')}`,
                 style_class: 'clipman-copy', can_focus: true, x_expand: true});
             copy.connect('clicked', () => this._restore(item));
             row.add_child(copy);
