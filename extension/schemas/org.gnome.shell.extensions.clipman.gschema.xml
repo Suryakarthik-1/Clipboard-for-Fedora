@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.clipman" path="/org/gnome/shell/extensions/clipman/">
+    <key name="clipman-toggle" type="as">
+      <default>['&lt;Super&gt;v']</default>
+      <summary>Open or close Clipman</summary>
+    </key>
+    <key name="paused" type="b">
+      <default>false</default>
+      <summary>Pause clipboard recording</summary>
+    </key>
+  </schema>
+</schemalist>
