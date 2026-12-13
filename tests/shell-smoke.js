@@ -218,30 +218,54 @@ export async function run() {
     // Click a clip with Mutter's virtual pointer, then read the actual selection.
     adjustment.value = 0;
     await sleep();
-    const copyButton = ext._rows[0].get_children()[0];
-    const expectedClip = ext._matches[0].text;
-    const [x, y] = copyButton.get_transformed_position();
-    const [width, height] = copyButton.get_transformed_size();
     const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
-    const targetX = x + width / 2;
-    const targetY = y + height / 2;
-    // The test seat starts outside the headless monitor. Enter it before picking.
-    pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
-    await sleep();
-    pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
-    await sleep();
-    const [px, py] = global.get_pointer();
-    const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
-    assert(copyButton.contains(target), `Pointer at ${px},${py} hit ${target} rather than the clip at ${x},${y} (${width}×${height})`);
-    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
-    await sleep();
-    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
-    await until(() => ext._dialog.state === ModalDialog.State.CLOSED, 'Clicking a clip did not close the panel');
+    async function clickClip(beforeClick = null) {
+        const copyButton = ext._rows[0].get_children()[0];
+        const [x, y] = copyButton.get_transformed_position();
+        const [width, height] = copyButton.get_transformed_size();
+        const targetX = x + width / 2;
+        const targetY = y + height / 2;
+        // The test seat starts outside the headless monitor. Enter it before picking.
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
+        await sleep();
+        pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
+        await sleep();
+        const [px, py] = global.get_pointer();
+        const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+        assert(copyButton.contains(target), `Pointer at ${px},${py} hit ${target} rather than the clip at ${x},${y} (${width}×${height})`);
+        if (beforeClick)
+            await beforeClick();
+        pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
+        await sleep();
+        pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
+        await until(() => ext._dialog.state === ModalDialog.State.CLOSED, 'Clicking a clip did not close the panel');
+    }
+    const expectedClip = ext._matches[0].text;
+    await clickClip();
     const clickedText = await new Promise(resolve => clipboard.get_text(type, (_clipboard, text) => resolve(text)));
     assert(clickedText === expectedClip, 'Clicking a clip did not copy its full text');
     if (previewPath) {
+        // Keep the demo on the same search result through clicking and pasting.
+        hotkey();
+        await until(() => ext._dialog.state === ModalDialog.State.OPENED, 'Demo palette did not open');
+        ext._search.set_text('Thursday');
         await sleep();
-        await saveScreenshot(`${previewPath}.closed.png`);
+        await clickClip(() => saveScreenshot(`${previewPath}.click.png`));
+
+        const pasteDialog = new ModalDialog.ModalDialog({shouldFadeIn: false, shouldFadeOut: false});
+        pasteDialog.contentLayout.add_child(new St.Label({text: 'Paste test · Ctrl+V'}));
+        const pasteEntry = new St.Entry({hint_text: 'Paste the copied clip here', style: 'width: 410px;'});
+        pasteDialog.contentLayout.add_child(pasteEntry);
+        pasteDialog.setInitialKeyFocus(pasteEntry);
+        assert(pasteDialog.open(), 'Paste test did not open');
+        pasteEntry.clutter_text.grab_key_focus();
+        await sleep();
+        await saveScreenshot(`${previewPath}.before-paste.png`);
+        chord(Clutter.KEY_Control_L, Clutter.KEY_v);
+        await until(() => pasteEntry.get_text() === fixtures[1], 'The searched clip was not pasted');
+        await sleep();
+        await saveScreenshot(`${previewPath}.pasted.png`);
+        pasteDialog.close();
     }
     print('PASS: GNOME Shell clipboard, persistence, pause, limit, Super+V, search, pin, restore, delete, reload and click-to-copy');
 }

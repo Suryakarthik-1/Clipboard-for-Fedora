@@ -1,6 +1,6 @@
 # Clipman for Fedora
 
-![Clipman demo: browse Windows-inspired clip cards, search history, and click to copy](docs/screenshots/demo.gif)
+![Clipman demo: open history, search for a clip, click to copy, and press Ctrl+V to paste](docs/screenshots/demo.gif)
 
 [Download the MP4 demo](docs/screenshots/demo.mp4)
 
