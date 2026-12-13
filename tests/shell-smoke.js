@@ -181,8 +181,11 @@ export async function run() {
     const previewPath = GLib.getenv('CLIPMAN_TEST_SCREENSHOT');
     if (previewPath) {
         await saveScreenshot(previewPath);
-        ext._search.set_text('Thursday');
-        await sleep();
+        for (const query of ['T', 'Th', 'Thu', 'Thurs', 'Thursday']) {
+            ext._search.set_text(query);
+            await sleep();
+            await saveScreenshot(`${previewPath}.${query}.png`);
+        }
         assert(ext._matches.length === 1, 'Screenshot search should find one clip');
         await saveScreenshot(`${previewPath}.search.png`);
         ext._search.set_text('');

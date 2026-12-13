@@ -1,11 +1,13 @@
 # Clipman for Fedora
 
+![Clipman demo: browse pinned and recent clips, then type to filter clipboard history](docs/screenshots/demo.gif)
+
 Press **Super+V** to search and reuse recent clipboard text. Clipman is a GNOME Shell extension for **GNOME Shell 51 on Wayland**, tested on Fedora. It does not need a Python daemon, systemd service, input injection or `wl-clipboard`.
 
-![Clipman history showing pinned and recent clipboard clips](docs/screenshots/history.png)
-
 <details>
-<summary>See clipboard search</summary>
+<summary>See static screenshots</summary>
+
+![Clipman history showing pinned and recent clipboard clips](docs/screenshots/history.png)
 
 ![Clipman search showing one matching clipboard clip](docs/screenshots/search.png)
 
