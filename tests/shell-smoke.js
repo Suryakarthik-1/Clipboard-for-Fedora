@@ -179,8 +179,14 @@ export async function run() {
     await sleep();
     assert(ext._rows.every(row => row.width <= 460 && row.height >= 32), 'Rows did not fit the palette');
     const previewPath = GLib.getenv('CLIPMAN_TEST_SCREENSHOT');
-    if (previewPath)
+    if (previewPath) {
         await saveScreenshot(previewPath);
+        ext._search.set_text('Thursday');
+        await sleep();
+        assert(ext._matches.length === 1, 'Screenshot search should find one clip');
+        await saveScreenshot(`${previewPath}.search.png`);
+        ext._search.set_text('');
+    }
     const selectedText = ext._matches[0].text;
     ext._rows[0].get_children()[2].emit('clicked', 1);
     assert(!ext._history.entries.some(item => item.text === selectedText), 'Visible delete action did not remove the clip');
@@ -205,5 +211,30 @@ export async function run() {
     const {y1, y2} = lastRow.get_allocation_box();
     assert(y1 >= adjustment.value - 1 && y2 <= adjustment.value + adjustment.page_size + 1,
         'Focused delete button is not scrolled into view');
-    print('PASS: GNOME Shell clipboard, persistence, pause, limit, Super+V, search, pin, restore, delete and reload');
+
+    // Click a clip with Mutter's virtual pointer, then read the actual selection.
+    adjustment.value = 0;
+    await sleep();
+    const copyButton = ext._rows[0].get_children()[0];
+    const expectedClip = ext._matches[0].text;
+    const [x, y] = copyButton.get_transformed_position();
+    const [width, height] = copyButton.get_transformed_size();
+    const pointer = seat.create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+    const targetX = x + width / 2;
+    const targetY = y + height / 2;
+    // The test seat starts outside the headless monitor. Enter it before picking.
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
+    await sleep();
+    pointer.notify_absolute_motion(GLib.get_monotonic_time(), targetX, targetY);
+    await sleep();
+    const [px, py] = global.get_pointer();
+    const target = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, px, py);
+    assert(copyButton.contains(target), `Pointer at ${px},${py} hit ${target} rather than the clip at ${x},${y} (${width}×${height})`);
+    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.PRESSED);
+    await sleep();
+    pointer.notify_button(GLib.get_monotonic_time(), 1, Clutter.ButtonState.RELEASED);
+    await until(() => ext._dialog.state === ModalDialog.State.CLOSED, 'Clicking a clip did not close the panel');
+    const clickedText = await new Promise(resolve => clipboard.get_text(type, (_clipboard, text) => resolve(text)));
+    assert(clickedText === expectedClip, 'Clicking a clip did not copy its full text');
+    print('PASS: GNOME Shell clipboard, persistence, pause, limit, Super+V, search, pin, restore, delete, reload and click-to-copy');
 }
