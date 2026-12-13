@@ -17,24 +17,9 @@ Press **Super+V** to search and reuse recent clipboard text. Clipman is a GNOME 
 
 ## Install
 
-1. Check your version with `gnome-shell --version`.
-2. From this checkout, build and install the bundle:
-   ```bash
-   make pack
-   gnome-extensions install dist/clipman@suryakarthik-1.github.io.shell-extension.zip
-   ```
-3. Log out and back in if GNOME does not yet see the extension. Then explicitly enable recording by enabling Clipman:
-   ```bash
-   gnome-extensions enable clipman@suryakarthik-1.github.io
-   ```
-4. Copy some test text, press **Super+V**, choose it with **Enter**, then paste normally with **Ctrl+V**.
+Download the ready-to-install extension ZIP from [**Clipman v1.0.0**](https://github.com/Suryakarthik-1/Clipboard-for-Fedora/releases/tag/v1.0.0). No build tools or system-wide installation are needed.
 
-If upgrading the old Python version, quit its process, disable its user service if installed (`systemctl --user disable --now clipman.service`), and **remove its custom Super+V shortcut** in Settings → Keyboard → View and Customize Shortcuts → Custom Shortcuts. Neither the installer nor the extension changes those settings or migrates the old SQLite database. GNOME can also assign Super+V to its notification list; reassign that action in Keyboard settings if necessary. You can instead change Clipman's binding:
-
-```bash
-gsettings --schemadir "$HOME/.local/share/gnome-shell/extensions/clipman@suryakarthik-1.github.io/schemas" \
-  set org.gnome.shell.extensions.clipman clipman-toggle "['<Super><Shift>v']"
-```
+Follow the [step-by-step installation guide](docs/INSTALL.md) to check compatibility, install, sign out and back in, enable Clipman, and test `Super+V`. It also covers upgrades from the Python version, shortcut conflicts, and uninstalling.
 
 ## Controls
 
